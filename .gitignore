@@ -1,0 +1,19 @@
+# Build outputs & local runtime artifacts
+bin/
+obj/
+dist/
+logs/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+
+# Test temp folders
+tests/_tmp_test/
+
+# OS & editor files
+Thumbs.db
+Desktop.ini
+.DS_Store
