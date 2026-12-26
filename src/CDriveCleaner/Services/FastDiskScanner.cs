@@ -12,7 +12,7 @@ public sealed class FastDiskScanner : IDiskScanner
     private const long DeepLargeFolderThresholdBytes = 200L * 1024 * 1024;
     private const int MaxDeepLargeFolders = 80;
     private const int MaxLargestFiles = 60;
-    private const int ScanMaxParallelism = 8;
+    private static readonly int ScanMaxParallelism = Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
 
     private const uint FileAttributeDirectory = 0x10;
     private const uint FileAttributeReparsePoint = 0x400;
@@ -383,6 +383,7 @@ public sealed class FastDiskScanner : IDiskScanner
         IProgress<string>? progress,
         CancellationToken ct)
     {
+        using var rootBgIo = new BackgroundIoScope();
         var sw = Stopwatch.StartNew();
         var normalizedRoot = ToExtendedPath(rootPath);
         var displayRoot = StripExtendedPrefix(normalizedRoot);
@@ -452,6 +453,7 @@ public sealed class FastDiskScanner : IDiskScanner
 
         Parallel.ForEach(depth2WorkItems, parallelOptions, item =>
         {
+            using var bgIo = new BackgroundIoScope();
             ct.ThrowIfCancellationRequested();
 
             long localDenied = 0;

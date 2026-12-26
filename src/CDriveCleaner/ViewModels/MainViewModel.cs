@@ -143,7 +143,7 @@ public sealed class MainViewModel : ObservableObject
 
     private string _selectedTierFilter = "All";
     private bool _showEmptyItems;
-    private bool _useRecycleBin = true;
+    private bool _useRecycleBin = false;
 
     private int _selectedItemCount;
     private long _selectedTotalBytes;
@@ -643,7 +643,7 @@ public sealed class MainViewModel : ObservableObject
 
         var modeText = dryRun
             ? "模拟预览 (Dry-Run)"
-            : (UseRecycleBin ? "真实清理 (优先移入回收站)" : "真实清理 (永久删除)");
+            : (UseRecycleBin ? "真实清理 (批量移入回收站，>256MB 自动直删)" : "真实清理 (极速后台直删 · 低 I/O 不卡系统)");
 
         StatusMessage = dryRun ? "正在执行模拟预览 (不会删除任何文件)..." : "正在执行安全清理...";
         AppendLog($"开始{modeText}：已选 {selected.Count} 项，预计 {SizeFormatter.Format(totalBytes)}...");

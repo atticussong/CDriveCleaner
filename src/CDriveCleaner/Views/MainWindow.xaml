@@ -261,12 +261,12 @@
                                 </StackPanel>
 
                                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                                    <CheckBox Content="优先移入回收站"
+                                    <CheckBox Content="移入回收站 (仅小文件)"
                                               Style="{StaticResource ToggleSwitchStyle}"
                                               IsChecked="{Binding UseRecycleBin}"
                                               IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}"
                                               Margin="0,0,14,0"
-                                              ToolTip="开启后删除文件优先送入回收站，支持撤回恢复（系统命令项除外）" />
+                                              ToolTip="默认关闭（极速后台直删，低磁盘 I/O 优先级不卡其他程序且立即释放 C 盘空间）。开启后 ≤256 MB 文件批量移入回收站可撤回，>256 MB 大文件仍自动直删以防卡死资源管理器。" />
                                     <Button Content="🧪 模拟预览 (Dry-Run)"
                                             Style="{StaticResource SecondaryButtonStyle}"
                                             Margin="0,0,8,0"

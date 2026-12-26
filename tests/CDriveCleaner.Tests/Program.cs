@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using CDriveCleaner.Models;
@@ -49,6 +50,11 @@ internal static class Program
             await RunSectionAsync("4. CleanupRuleEngine 与 SoftwareAuditService 冒烟测试", async () =>
             {
                 await TestRuleEngineAndAuditAsync(ruleEngine, auditService);
+            });
+
+            await RunSectionAsync("5. 大文件与高频多文件低 I/O 清理性能及占用跳过测试", async () =>
+            {
+                await TestHighVolumeAndLockedDeletionAsync(executor, tmpRoot);
             });
         }
         finally
@@ -295,6 +301,75 @@ internal static class Program
             }
             AssertTrue(sortedDesc, "已装软件列表应按 EstimatedSizeBytes 降序排列");
         }
+    }
+
+    private static async Task TestHighVolumeAndLockedDeletionAsync(ICleanupExecutor executor, string tmpRoot)
+    {
+        var perfDir = Path.Combine(tmpRoot, "perf_bench");
+        Directory.CreateDirectory(perfDir);
+
+        // Create 500 small files across 10 nested dirs + 1 large 64 MB file + 1 locked file
+        long expectedBytes = 0;
+        var smallPayload = new byte[4096];
+        for (int d = 0; d < 10; d++)
+        {
+            var sub = Path.Combine(perfDir, $"bucket_{d}", "nested");
+            Directory.CreateDirectory(sub);
+            for (int f = 0; f < 50; f++)
+            {
+                var fp = Path.Combine(sub, $"item_{f}.cache");
+                File.WriteAllBytes(fp, smallPayload);
+                expectedBytes += smallPayload.Length;
+            }
+        }
+
+        // 64 MB synthetic large file
+        var largeFile = Path.Combine(perfDir, "huge_shader.nvph");
+        const long largeSize = 64L * 1024 * 1024;
+        using (var fs = new FileStream(largeFile, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            fs.SetLength(largeSize);
+        }
+        expectedBytes += largeSize;
+
+        // 1 locked file held open with FileShare.None
+        var lockedFile = Path.Combine(perfDir, "in_use.lock");
+        using var lockStream = new FileStream(lockedFile, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+        lockStream.Write(smallPayload, 0, smallPayload.Length);
+        lockStream.Flush();
+
+        var item = new CleanupItem
+        {
+            Id = "test-perf-bench",
+            Name = "多文件+大文件+占用文件压测",
+            Category = "性能测试",
+            Tier = SafetyTier.Safe,
+            ActionKind = CleanupActionKind.DeleteDirectoryContents,
+            TargetPaths = new List<string> { perfDir },
+            SizeBytes = expectedBytes + smallPayload.Length,
+            FileCount = 502,
+            ExistsOnSystem = true
+        };
+
+        var progressMessages = 0;
+        var progress = new Progress<string>(_ => Interlocked.Increment(ref progressMessages));
+
+        var sw = Stopwatch.StartNew();
+        var report = await executor.ExecuteAsync(
+            new[] { item },
+            dryRun: false,
+            useRecycleBin: false,
+            progress: progress);
+        sw.Stop();
+
+        AssertTrue(report.SucceededItems == 1, $"高并发清理应成功完成 (耗时 {sw.Elapsed.TotalMilliseconds:F0} ms)");
+        AssertEqual(501, report.TotalFilesDeleted, "应精确删除 500 个小文件 + 1 个 64 MB 大文件");
+        AssertEqual(expectedBytes, report.TotalBytesFreed, "应精确统计释放字节数");
+        AssertFalse(File.Exists(largeFile), "64 MB 大文件应已彻底删除");
+        AssertTrue(File.Exists(lockedFile), "被占用文件应保留且不崩溃");
+        AssertTrue(report.Details[0].SkippedLockedCount >= 1, $"应记录跳过的占用文件数 (实际: {report.Details[0].SkippedLockedCount})");
+        AssertTrue(sw.Elapsed.TotalSeconds < 5.0, $"501 个文件 (含 64 MB 大文件) 低 I/O 清理应在 5 秒内完成 (实际: {sw.Elapsed.TotalSeconds:F2}s)");
+        AssertTrue(progressMessages >= 1, $"应上报实时进度通知 (收到 {progressMessages} 次)");
     }
 
     private static void WriteExactBytes(string path, int count)

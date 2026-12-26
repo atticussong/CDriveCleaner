@@ -29,12 +29,13 @@ public sealed class CleanupRuleEngine : ICleanupRuleEngine
 
         var parallelOptions = new ParallelOptions
         {
-            MaxDegreeOfParallelism = 6,
+            MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 2, 4),
             CancellationToken = ct
         };
 
         Parallel.ForEach(items, parallelOptions, item =>
         {
+            using var bgIo = new BackgroundIoScope();
             ct.ThrowIfCancellationRequested();
             MeasureRuleItem(item, ct);
 

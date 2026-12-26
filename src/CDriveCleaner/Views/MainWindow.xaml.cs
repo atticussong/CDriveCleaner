@@ -38,7 +38,7 @@ public partial class MainWindow : Window
         sb.AppendLine();
         sb.AppendLine($"• 已勾选清理项：{request.SelectedItems.Count} 项");
         sb.AppendLine($"• 预计可释放空间：{SizeFormatter.Format(request.TotalBytes)}");
-        sb.AppendLine($"• 删除方式：{(request.UseRecycleBin ? "优先移入回收站（安全可撤回）" : "⚠️ 永久删除（不可从回收站恢复）")}");
+        sb.AppendLine($"• 删除方式：{(request.UseRecycleBin ? "♻️ 批量移入回收站（≤256 MB 可撤回；>256 MB 自动直删；注意移入回收站需清空才会真正腾出 C 盘空间）" : "⚡ 极速后台直删（低 I/O 优先级不卡其他程序，立即释放 C 盘真实空间，不可从回收站恢复）")}");
 
         var cautionItems = request.SelectedItems
             .Where(x => x.Tier == SafetyTier.Caution)
